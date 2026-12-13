@@ -3,3 +3,6 @@ product-service/.gradle/
 product-service/*.log
 product-service/.idea/
 product-service/*.iml
+
+# macOS
+.DS_Store

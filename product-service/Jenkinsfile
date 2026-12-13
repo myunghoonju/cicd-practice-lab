@@ -71,8 +71,8 @@ pipeline {
           sh '''
             rm -rf manifests-checkout
             git clone https://${GIT_USER}:${GIT_TOKEN}@${MANIFESTS_REPO} manifests-checkout
-            kubectl --context docker-desktop apply -k manifests-checkout/overlays/${TARGET_ENV}
-            kubectl --context docker-desktop -n product-service-${TARGET_ENV} \
+            kubectl --context orbstack apply -k manifests-checkout/overlays/${TARGET_ENV}
+            kubectl --context orbstack -n product-service-${TARGET_ENV} \
               set image deployment/product-service product-service=$IMAGE_NAME:$IMAGE_TAG
           '''
         }

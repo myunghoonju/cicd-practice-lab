@@ -6,10 +6,8 @@ services:
       - "8080:8080"
     environment:
       - JENKINS_ADMIN_PASSWORD=${JENKINS_ADMIN_PASSWORD:-admin123!}
-    # kubernetes.docker.internal 이름을 그대로 쓰면서 호스트로 연결되게 함
-    # (이름을 바꾸지 않으므로 TLS 인증서가 그대로 유효 — insecure 옵션이 필요 없어짐)
-    extra_hosts:
-      - "kubernetes.docker.internal:host-gateway"
+    # OrbStack "Use domain in kubeconfig"를 켜면 kubeconfig 주소가 https://k8s.orb.local:26443 이 되고,
+    # 컨테이너 안에서도 그대로 접속된다 (인증서 SAN에 포함). 그래서 extra_hosts가 필요 없다.
     volumes:
       - jenkins_home:/var/jenkins_home
       - /var/run/docker.sock:/var/run/docker.sock
