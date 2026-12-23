@@ -1,6 +1,6 @@
-# 처음부터 dev 배포까지 (섹션 2~4)
+# 처음부터 staging 승인 배포까지 (섹션 2~4)
 
-2026-12-23 정리. macOS + OrbStack 기준이고, 빌드 #3, #4에서 성공한 설정을 적었다.
+2026-12-23 정리. macOS + OrbStack 기준이고, dev(빌드 #8)와 staging(빌드 #10)에서 성공한 설정을 적었다.
 저장소는 모두 `~/Projects` 아래에 clone했다고 가정한다. 다른 위치면 명령의 경로만 바꾼다.
 PAT와 kubeconfig 내용은 비밀 값이므로 이 문서에 적지 않는다.
 
@@ -87,7 +87,7 @@ git -c credential.helper= ls-remote https://github.com/myunghoonju/product-servi
 | `MANIFESTS_REPO` | `github.com/myunghoonju/product-service-manifests.git` | `https://`는 붙이지 않음 |
 | `credentialsId` | `kubeconfig-orbstack`, `gitops-repo-cred` | Jenkins에 등록한 ID와 같아야 함 |
 | `kubectl --context` | `orbstack` | kubeconfig의 컨텍스트 이름 |
-| 주석 처리한 단계 | Test, Approval, Update GitOps Repo, `post` | `stages`와 `pipeline`을 닫는 `}` 두 개는 남겨야 함 |
+| 처음에 주석 처리할 단계 | Test, Approval(10단계), Update GitOps Repo(섹션 6), `post`(9단계) | `stages`와 `pipeline`을 닫는 `}` 두 개는 남겨야 함 |
 
 이미지를 만들어 확인한 뒤 push한다.
 
@@ -215,6 +215,41 @@ curl http://product-service.product-service-dev.svc.cluster.local:8080/api/produ
 
 토큰은 파일, 커밋, 스크린샷에 남기지 않는다. 노출되면 Slack 앱 설정에서 폐기하고 다시 발급한다.
 
+## 10단계. staging 승인 배포
+
+`Jenkinsfile`에서 `Approval` 단계의 주석을 풀고 아래 값을 확인한 뒤 push한다.
+
+```groovy
+when {
+  expression { params.TARGET_ENV != 'dev' }   // staging, prod는 승인 필요
+}
+...
+input message: "${params.TARGET_ENV} approve deploy?",
+      submitter: 'release-mgr'                // 사용자 ID
+```
+
+`submitter`는 로그인한 사람의 사용자 ID나 그룹 이름과 비교한다. 강의의 `release-managers`는 `casc/jenkins.yaml`의 역할 이름이라 일치하지 않는다. LDAP이나 SSO를 연결하면 그룹 이름을 쓸 수 있다.
+
+Deploy 단계의 `set image` 아래에는 한 줄을 추가한다. `set image`는 새 Pod를 기다리지 않고 끝나므로, 이 줄이 없으면 앱이 뜨지 않아도 빌드가 성공한다.
+
+```bash
+kubectl --context orbstack -n product-service-${TARGET_ENV} rollout status deployment/product-service --timeout=120s
+```
+
+**Build with Parameters > `staging`**으로 실행하고, 멈추면 시크릿 창에서 로그인해 확인한다. 같은 브라우저에서는 `admin` 로그인이 유지된다.
+
+| 계정 | 승인 | 이유 |
+| --- | --- | --- |
+| `dev1` / `dev12345!` | 불가 | `submitter`와 ID가 다름 |
+| `release-mgr` / `release12345!` | 가능 | `submitter`와 ID가 같음 |
+| `admin` / `admin123!` | 가능 | Administer 권한이 있어 `submitter`와 상관없음. 그래서 `admin`으로는 설정이 맞는지 확인할 수 없다 |
+
+15분 안에 승인하지 않으면 빌드가 중단된다. 이미 멈춰 있는 빌드에는 `Jenkinsfile` 수정이 반영되지 않으므로 중단하고 새로 실행한다.
+
+```bash
+kubectl -n product-service-staging get deploy,pods    # 2/2, Running
+```
+
 ## 실제로 겪은 오류
 
 | 메시지 | 원인 | 해결 |
@@ -224,6 +259,7 @@ curl http://product-service.product-service-dev.svc.cluster.local:8080/api/produ
 | `Could not find credentials entry with ID 'kubeconfig-docker-desktop'` | Credential 미등록, 또는 Jenkinsfile과 등록한 ID가 다름 | 6단계 |
 | `context "docker-desktop" does not exist` | kubeconfig에는 `orbstack`만 있음 | `--context orbstack`으로 바꾸고 push |
 | Slack Test Connection: `not_in_channel` | 봇이 채널에 들어가 있지 않음 | 채널에서 `/invite @<앱 이름>` |
+| `release-mgr`로 승인이 안 됨 | `submitter`에 역할 이름 `release-managers`를 적음 | 사용자 ID `release-mgr`로 변경 |
 | (실행 전 발견) `Jenkinsfile`의 `}` 부족 | `stages`를 닫는 괄호까지 주석 처리 | 괄호 복구 |
 | (실행 전 발견) 파라미터 Name이 `dev` | Name은 변수 이름 | `TARGET_ENV` |
 
@@ -244,6 +280,6 @@ docker restart jenkins-k8s-lab
 
 ## 아직 하지 않은 것
 
-- `Test`, `Approval` 단계와 staging 배포 (섹션 4 나머지)
+- `Test` 단계 주석 해제 (섹션 4 나머지)
 - ArgoCD 설치 (섹션 5 전에 `infra/argocd/install-argocd.sh`)
 - `overlays/prod` 작성, `Update GitOps Repo` 단계 (섹션 6)
