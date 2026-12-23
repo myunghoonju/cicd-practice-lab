@@ -56,7 +56,9 @@ unclassified:
   # Slack Notification 플러그인 설정입니다. 플러그인 버전에 따라 JCasC 키가 조금씩
   # 다를 수 있으니, 오류가 나면 이 블록을 지우고 Jenkins 관리 > System 화면에서
   # 직접 설정해도 무방합니다. tokenCredentialId는 Credentials Store에 등록한
-  # Slack Incoming Webhook 토큰(Secret text)의 ID를 넣으세요.
+  # Slack 앱의 Bot token(Secret text)의 ID를 넣으세요.
   slackNotifier:
-    teamDomain: "your-workspace"
-    tokenCredentialId: "slack-webhook-token"
+    teamDomain: "running-away"
+    tokenCredentialId: "slack-token"
+    botUser: true
+    room: "#deploy"

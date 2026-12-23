@@ -85,7 +85,7 @@ git -c credential.helper= ls-remote https://github.com/myunghoonju/product-servi
 | --- | --- | --- |
 | `parameters` | 이름 `TARGET_ENV`, 선택지 `dev`, `staging`, `prod` | 매니페스트의 `overlays/` 폴더 이름과 같아야 함 |
 | `MANIFESTS_REPO` | `github.com/myunghoonju/product-service-manifests.git` | `https://`는 붙이지 않음 |
-| `credentialsId` | `kubeconfig-docker-desktop`, `gitops-repo-cred` | Jenkins에 등록한 ID와 같아야 함 |
+| `credentialsId` | `kubeconfig-orbstack`, `gitops-repo-cred` | Jenkins에 등록한 ID와 같아야 함 |
 | `kubectl --context` | `orbstack` | kubeconfig의 컨텍스트 이름 |
 | 주석 처리한 단계 | Test, Approval, Update GitOps Repo, `post` | `stages`와 `pipeline`을 닫는 `}` 두 개는 남겨야 함 |
 
@@ -158,11 +158,11 @@ Manage Jenkins > Credentials > System > Global credentials > Add Credentials
 | ID | Kind | 값 | 쓰는 곳 |
 | --- | --- | --- | --- |
 | `gitops-repo-cred` | Username with password | `myunghoonju` + PAT | Job의 Checkout, 매니페스트 clone |
-| `kubeconfig-docker-desktop` | Secret file | `~/.kube/config` | `kubectl` |
+| `kubeconfig-orbstack` | Secret file | `~/.kube/config` | `kubectl` |
 
 - `.kube`는 숨김 폴더다. 파일 선택 창에서 `Cmd+Shift+G`를 누르고 `~/.kube/config`를 입력한다.
 - 파일 경로가 아니라 내용이 저장된다. 다른 Mac을 쓰거나 클러스터를 초기화하면 같은 ID로 다시 등록한다.
-- `kubeconfig-docker-desktop`은 강의에서 쓰는 ID일 뿐이고, 내용은 OrbStack의 kubeconfig다.
+- 강의와 원본 Jenkinsfile의 ID는 `kubeconfig-docker-desktop`이다. 이 실습에서는 `kubeconfig-orbstack`으로 바꿨으므로 Jenkinsfile의 `credentialsId`도 같은 값으로 쓴다.
 
 ## 7단계. Pipeline Job 생성
 
@@ -200,7 +200,7 @@ curl http://product-service.product-service-dev.svc.cluster.local:8080/api/produ
 | --- | --- | --- |
 | `jenkins-plugin-cli ... exit code: 1` | 플러그인 다운로드 실패. 같은 파일로 다시 실행하니 성공해 일시적인 네트워크 문제로 추정 | 5단계의 `docker compose build`부터 다시 |
 | `Invalid username or token` | GitHub 비밀번호를 넣었거나 PAT가 잘못됨 | 2단계 명령으로 PAT 확인 후 Credential 수정 |
-| `Could not find credentials entry with ID 'kubeconfig-docker-desktop'` | Credential 미등록 | 6단계 |
+| `Could not find credentials entry with ID 'kubeconfig-docker-desktop'` | Credential 미등록, 또는 Jenkinsfile과 등록한 ID가 다름 | 6단계 |
 | `context "docker-desktop" does not exist` | kubeconfig에는 `orbstack`만 있음 | `--context orbstack`으로 바꾸고 push |
 | (실행 전 발견) `Jenkinsfile`의 `}` 부족 | `stages`를 닫는 괄호까지 주석 처리 | 괄호 복구 |
 | (실행 전 발견) 파라미터 Name이 `dev` | Name은 변수 이름 | `TARGET_ENV` |
