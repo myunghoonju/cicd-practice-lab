@@ -194,6 +194,27 @@ curl http://product-service.product-service-dev.svc.cluster.local:8080/api/produ
 
 상품 3개가 JSON으로 나오면 완료다. OrbStack에서는 Mac에서 `*.svc.cluster.local` 주소로 바로 접속된다.
 
+## 9단계. Slack 알림 (선택)
+
+1. Slack 앱을 만들고 워크스페이스에 설치한다. Bot token(`xoxb-`로 시작)에 `chat:write` 권한이 있어야 한다. App token, Client secret, Signing secret은 쓰지 않는다.
+2. 알림을 받을 채널에서 봇을 초대한다: `/invite @<앱 이름>`
+3. Jenkins Credentials에 등록한다: Kind는 Secret text, Secret은 Bot token, ID는 `slack-token`
+4. `infra/casc/jenkins.yaml`의 `unclassified` 아래를 고친다.
+
+```yaml
+  slackNotifier:
+    teamDomain: "running-away"        # https://<이 부분>.slack.com, 앱 이름이 아님
+    tokenCredentialId: "slack-token"  # 토큰이 아니라 Credential ID
+    botUser: true                     # 화면의 Custom slack app bot user
+    room: "#deploy"
+```
+
+5. "다시 시작할 때"의 `docker cp`, `docker restart`로 반영한다. Jenkins는 시작할 때마다 이 파일의 값을 적용하므로, 화면에서만 바꾸면 재시작할 때 되돌아간다.
+6. Manage Jenkins > System > Slack > Test Connection이 `Success`인지 확인한다.
+7. `Jenkinsfile`의 `post` 블록 주석을 푼다. 빌드가 끝나면 `slackSend`가 `#deploy`로 결과를 보낸다.
+
+토큰은 파일, 커밋, 스크린샷에 남기지 않는다. 노출되면 Slack 앱 설정에서 폐기하고 다시 발급한다.
+
 ## 실제로 겪은 오류
 
 | 메시지 | 원인 | 해결 |
@@ -202,6 +223,7 @@ curl http://product-service.product-service-dev.svc.cluster.local:8080/api/produ
 | `Invalid username or token` | GitHub 비밀번호를 넣었거나 PAT가 잘못됨 | 2단계 명령으로 PAT 확인 후 Credential 수정 |
 | `Could not find credentials entry with ID 'kubeconfig-docker-desktop'` | Credential 미등록, 또는 Jenkinsfile과 등록한 ID가 다름 | 6단계 |
 | `context "docker-desktop" does not exist` | kubeconfig에는 `orbstack`만 있음 | `--context orbstack`으로 바꾸고 push |
+| Slack Test Connection: `not_in_channel` | 봇이 채널에 들어가 있지 않음 | 채널에서 `/invite @<앱 이름>` |
 | (실행 전 발견) `Jenkinsfile`의 `}` 부족 | `stages`를 닫는 괄호까지 주석 처리 | 괄호 복구 |
 | (실행 전 발견) 파라미터 Name이 `dev` | Name은 변수 이름 | `TARGET_ENV` |
 
