@@ -1,4 +1,4 @@
-# 처음부터 staging 승인 배포까지 (섹션 2~4)
+# 처음부터 staging 승인 배포, ArgoCD 설치까지 (섹션 2~5 준비)
 
 2026-12-23 정리. macOS + OrbStack 기준이고, dev(빌드 #8)와 staging(빌드 #10)에서 성공한 설정을 적었다.
 저장소는 모두 `~/Projects` 아래에 clone했다고 가정한다. 다른 위치면 명령의 경로만 바꾼다.
@@ -250,6 +250,31 @@ kubectl --context orbstack -n product-service-${TARGET_ENV} rollout status deplo
 kubectl -n product-service-staging get deploy,pods    # 2/2, Running
 ```
 
+## 11단계. ArgoCD 설치 (섹션 5 준비)
+
+```bash
+cd ~/Projects/cicd-practice-lab/infra
+bash argocd/install-argocd.sh
+kubectl --context orbstack -n argocd get pods    # 7개 모두 1/1, Running
+```
+
+스크립트는 `argocd` 네임스페이스를 만들고 공식 `stable` 매니페스트를 적용한다. `stable`은 최신 버전을 따라가므로 설치 시점마다 버전이 다를 수 있다 (2026-12-27에는 v3.6.7).
+스크립트는 `argocd-server`만 기다리므로 나머지 Pod는 마지막 명령으로 확인한다.
+
+1. https://argocd-server.argocd.svc.cluster.local 에 접속한다. 인증서 경고는 무시한다. OrbStack에서는 스크립트가 안내하는 port-forward가 필요 없다.
+2. `admin`과 스크립트가 4)번에 출력한 초기 비밀번호로 로그인한다.
+3. User Info > Update Password에서 `admin123!`로 바꾼다.
+4. Settings > Repositories > Connect Repo에서 매니페스트 저장소를 등록한다. private 저장소라 등록하지 않으면 ArgoCD가 읽지 못한다.
+
+| 항목 | 값 |
+| --- | --- |
+| 연결 방식 | HTTPS |
+| Type | git |
+| Repository URL | `https://github.com/myunghoonju/product-service-manifests.git` |
+| Username / Password | `myunghoonju` / 2단계의 PAT |
+
+Connection Status가 `Successful`이면 완료다.
+
 ## 실제로 겪은 오류
 
 | 메시지 | 원인 | 해결 |
@@ -262,6 +287,7 @@ kubectl -n product-service-staging get deploy,pods    # 2/2, Running
 | `release-mgr`로 승인이 안 됨 | `submitter`에 역할 이름 `release-managers`를 적음 | 사용자 ID `release-mgr`로 변경 |
 | (실행 전 발견) `Jenkinsfile`의 `}` 부족 | `stages`를 닫는 괄호까지 주석 처리 | 괄호 복구 |
 | (실행 전 발견) 파라미터 Name이 `dev` | Name은 변수 이름 | `TARGET_ENV` |
+| Pod 이벤트 `secret "argocd-redis" not found` | 이 Secret은 redis Pod가 시작하면서 만든다. 먼저 뜬 Pod가 잠시 찾지 못함 | 조치 불필요. 잠시 뒤 Running이 되는지만 확인 |
 
 ## 다시 시작할 때
 
@@ -281,5 +307,4 @@ docker restart jenkins-k8s-lab
 ## 아직 하지 않은 것
 
 - `Test` 단계 주석 해제 (섹션 4 나머지)
-- ArgoCD 설치 (섹션 5 전에 `infra/argocd/install-argocd.sh`)
 - `overlays/prod` 작성, `Update GitOps Repo` 단계 (섹션 6)
